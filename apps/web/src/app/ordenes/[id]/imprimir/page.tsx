@@ -8,7 +8,7 @@ import { getPhotos } from "@/lib/api/attachments";
 import { HttpError } from "@/lib/api/http";
 import { formatOrderNumber } from "@/lib/format/order-number";
 import { WorkOrderPrintDocument } from "@/components/work-orders/print/work-order-print-document";
-import { PrintActions } from "@/components/work-orders/print/print-actions";
+import { PrintToolbar } from "@/components/shared/print-toolbar";
 
 interface ImprimirOrdenPageProps {
   params: Promise<{ id: string }>;
@@ -69,7 +69,7 @@ export default async function ImprimirOrdenPage({
   ]);
 
   return (
-    <div className="min-h-svh bg-neutral-100 pb-24 print:bg-white print:pb-0">
+    <div className="min-h-svh bg-neutral-100 pt-16 pb-24 print:bg-white print:pt-0 print:pb-0">
       <WorkOrderPrintDocument
         order={order}
         equipments={order.equipments}
@@ -77,7 +77,7 @@ export default async function ImprimirOrdenPage({
         company={company}
         photos={photos}
       />
-      <PrintActions orderId={order.id} />
+      <PrintToolbar backHref={`/ordenes/${order.id}`} />
     </div>
   );
 }

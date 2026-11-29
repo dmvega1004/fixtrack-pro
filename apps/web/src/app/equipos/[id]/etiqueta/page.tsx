@@ -56,7 +56,7 @@ export default async function EtiquetaEquipoPage({
   const company = await getCompany();
 
   return (
-    <div className="flex min-h-svh flex-col items-center bg-neutral-100 pb-24 print:bg-white print:pb-0">
+    <div className="flex min-h-svh flex-col items-center bg-neutral-100 pt-16 pb-24 print:bg-white print:pt-0 print:pb-0">
       <div className="flex flex-1 items-center justify-center p-6 print:flex-none print:p-0">
         <EquipmentLabelDocument equipment={equipment} company={company} />
       </div>

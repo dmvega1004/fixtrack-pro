@@ -12,9 +12,9 @@ import { useEffect } from "react";
  * Por qué hace falta esto y no basta con el evento install: el service
  * worker se instala la PRIMERA vez que alguien abre la app — que para
  * cualquier técnico nuevo es en la pantalla de login, sin sesión todavía.
- * "/", "/ordenes" y "/ordenes/detalle-offline" exigen sesión (ver
+ * las pantallas del armazón (SHELL_URLS en sw.js) exigen sesión (ver
  * (dashboard)/layout.tsx), así que ese primer precacheo las descarta a
- * las tres (redirigen a /login — ver precacheShellUrl en sw.js). "/" y
+ * todas (redirigen a /login — ver precacheShellUrl en sw.js). "/" y
  * "/ordenes" alcanzan a autocurarse solas la próxima vez que alguien
  * navega ahí con señal, pero NADIE navega nunca a
  * "/ordenes/detalle-offline" a propósito — solo la sirve el service

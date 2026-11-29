@@ -24,10 +24,24 @@
 // (request.mode === "navigate"). Todo lo demás — /api, imágenes de
 // Cloudinary, lo que sea — pasa directo a la red, sin tocar acá.
 
-const CACHE_VERSION = "v3";
+// v4: desde aquí solo se guardan las pantallas de SHELL_URLS (antes,
+// cualquier navegación con sesión). Subir la versión borra en "activate"
+// lo que v3 ya había guardado fuera del armazón (/perfil, /equipos/<id>,
+// /ordenes/<id> reales…), que sin señal se mostraba con datos viejos.
+const CACHE_VERSION = "v4";
 const CACHE_NAME = `fixtrack-shell-${CACHE_VERSION}`;
 const CACHE_PREFIX = "fixtrack-shell-";
-const SHELL_URLS = ["/", "/ordenes", "/ordenes/detalle-offline"];
+/**
+ * Las ÚNICAS pantallas que se guardan para verlas sin señal. "/" y
+ * "/ordenes" arrancan la app; "/ordenes/detalle-offline" es el repuesto de
+ * /ordenes/<id> (lee el conjunto de trabajo del celular); "/perfil/
+ * diagnostico" para que el técnico copie el diagnóstico sin señal y lo
+ * mande a soporte (no muestra datos del servidor, nada que se vuelva viejo).
+ * Cualquier otra pantalla sin señal cae en offline.html, a propósito: su
+ * HTML trae datos del servidor de cuando se guardó y se vería como actual.
+ */
+const SHELL_URLS = ["/", "/ordenes", "/ordenes/detalle-offline", "/perfil/diagnostico"];
+const SHELL_PATHS = new Set(SHELL_URLS);
 const OFFLINE_URL = "/offline.html";
 const SPARE_ORDER_DETAIL_URL = "/ordenes/detalle-offline";
 
@@ -51,12 +65,12 @@ self.addEventListener("install", (event) => {
  * en vez de dejarlo solo para el evento install. Sin esto, un service
  * worker que se instaló SIN sesión válida (el camino de cualquier técnico
  * nuevo: abre la app, ve /login, ahí mismo se instala) nunca vuelve a
- * intentar precachear "/", "/ordenes" ni "/ordenes/detalle-offline" — las
- * tres redirigieron a /login y precacheShellUrl las descartó con razón
- * (ver ese comentario). "/" y "/ordenes" alcanzan a autocurarse solos la
- * próxima vez que alguien navega ahí con señal (navigateNetworkFirst
- * guarda la respuesta de cualquier navegación exitosa) — pero nadie
- * navega NUNCA a "/ordenes/detalle-offline" a propósito, solo la sirve
+ * intentar precachear las pantallas de SHELL_URLS — todas redirigieron a
+ * /login y precacheShellUrl las descartó con razón (ver ese comentario).
+ * "/" y "/ordenes" alcanzan a autocurarse solos la próxima vez que alguien
+ * navega ahí con señal (navigateNetworkFirst guarda la respuesta de una
+ * navegación exitosa a una pantalla del armazón) — pero nadie navega
+ * NUNCA a "/ordenes/detalle-offline" a propósito, solo la sirve
  * este mismo service worker (ver navigateNetworkFirst más abajo), así que
  * sin este mensaje esa dirección se queda vacía para siempre y el
  * detalle de cualquier orden nunca visitada cae en offline.html sin
@@ -64,10 +78,10 @@ self.addEventListener("install", (event) => {
  *
  * HUELLA (W5): antes esto corría en CADA carga del panel — tres páginas
  * completas más sus archivos, con datos móviles, compitiendo con la
- * pantalla que el técnico abre. Ahora la página manda una huella (id del
+ * pantalla que el técnico abre (hoy son cuatro, ver SHELL_URLS). Ahora la página manda una huella (id del
  * usuario + commit publicado) y se SALTA el precacheo si la última vez que
- * las TRES páginas pasaron el candado fue con la misma huella, el mismo
- * CACHE_NAME y hace menos de SHELL_REFRESH_MAX_AGE_MS, y las tres siguen
+ * TODAS las páginas pasaron el candado fue con la misma huella, el mismo
+ * CACHE_NAME y hace menos de SHELL_REFRESH_MAX_AGE_MS, y todas siguen
  * en la caché. Cualquier duda (sin huella, huella distinta, registro
  * ilegible, alguna página que no pasó) ⇒ se precachea como antes: el
  * peor caso es gastar datos, nunca quedarse con un armazón viejo o ajeno.
@@ -124,7 +138,7 @@ async function shellIsFresh(fingerprint) {
     if (record.cacheName !== CACHE_NAME) return false;
     const age = Date.now() - record.at;
     if (!(age >= 0 && age < SHELL_REFRESH_MAX_AGE_MS)) return false;
-    // Las tres páginas tienen que seguir ahí (el navegador puede desalojar).
+    // Todas las páginas tienen que seguir ahí (el navegador puede desalojar).
     const cache = await caches.open(CACHE_NAME);
     for (const url of SHELL_URLS) {
       if (!(await cache.match(url))) return false;
@@ -137,8 +151,7 @@ async function shellIsFresh(fingerprint) {
 
 /**
  * Precachea el armazón mínimo: la pantalla de "sin conexión" propia (no
- * la de Capacitor), "/", "/ordenes" y "/ordenes/detalle-offline" — la app
- * puede arrancar en frío en cualquiera de las tres —, y los assets de
+ * la de Capacitor), las pantallas de SHELL_URLS, y los assets de
  * /_next/static que esas páginas referencian. Se descubren leyendo el
  * HTML de cada respuesta, no hay forma de conocer sus nombres con hash de
  * antemano sin tocar el build (fuera de alcance de esta prueba).
@@ -153,7 +166,7 @@ async function precacheShell() {
   }
 
   const results = await Promise.all(SHELL_URLS.map((url) => precacheShellUrl(cache, url)));
-  // true solo si las TRES pasaron el candado y se guardaron (ver W5 arriba).
+  // true solo si TODAS pasaron el candado y se guardaron (ver W5 arriba).
   return results.every(Boolean);
 }
 
@@ -320,7 +333,13 @@ async function navigateNetworkFirst(request, preloadResponse) {
     //     duda— NO tocar la entrada anterior.
     const isAuthenticatedShell =
       response.headers.get("x-fixtrack-shell") === "app";
-    if (response.ok && !response.redirected && isAuthenticatedShell) {
+    //  3. Solo pantallas del armazón (SHELL_PATHS). Las demás pasan sin
+    //     guardarse: sin señal caen en offline.html en vez de mostrar el
+    //     HTML de otro día como si fuera actual. /ordenes/<id> tampoco se
+    //     guarda — sin señal lo cubre la pantalla de repuesto, que lee el
+    //     conjunto de trabajo (más nuevo que cualquier HTML guardado).
+    const isShellPath = SHELL_PATHS.has(new URL(request.url).pathname);
+    if (response.ok && !response.redirected && isAuthenticatedShell && isShellPath) {
       // Clave de caché SIN cadena de consulta: /ordenes?estado=abierta,
       // /ordenes?estado=cerrada, etc. son la MISMA pantalla guardada —
       // sin esto se acumula una entrada distinta por cada combinación de
