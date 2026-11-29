@@ -136,6 +136,10 @@
         <nav>
           <a href="/">Inicio</a>
           <a href="/ordenes">Órdenes</a>
+          <!-- Diagnóstico solo se enlaza desde /perfil, que sin señal no está
+               guardado: sin este enlace no habría cómo llegar a él para
+               copiar el texto y mandarlo a soporte (sí está en SHELL_URLS). -->
+          <a href="/perfil/diagnostico">Diagnóstico</a>
         </nav>
       </div>
     </div>
