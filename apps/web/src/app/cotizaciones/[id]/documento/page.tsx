@@ -7,7 +7,7 @@ import { getCompany } from "@/lib/api/company";
 import { HttpError } from "@/lib/api/http";
 import { formatQuoteNumber } from "@/lib/format/quote-number";
 import { QuoteDocument } from "@/components/quotes/print/quote-document";
-import { QuotePrintActions } from "@/components/quotes/print/quote-print-actions";
+import { PrintToolbar } from "@/components/shared/print-toolbar";
 
 interface DocumentoCotizacionPageProps {
   params: Promise<{ id: string }>;
@@ -73,9 +73,9 @@ export default async function DocumentoCotizacionPage({
   ]);
 
   return (
-    <div className="min-h-svh bg-neutral-100 pb-24 print:bg-white print:pb-0">
+    <div className="min-h-svh bg-neutral-100 pt-16 pb-24 print:bg-white print:pt-0 print:pb-0">
       <QuoteDocument quote={quote} client={client} company={company} />
-      <QuotePrintActions quoteId={quote.id} />
+      <PrintToolbar backHref={`/cotizaciones/${quote.id}`} />
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { getCompany } from "@/lib/api/company";
 import { HttpError } from "@/lib/api/http";
 import { formatCollectionNumber } from "@/lib/format/collection-number";
 import { CollectionDocument } from "@/components/billing/print/collection-document";
-import { PrintActions } from "@/components/work-orders/print/print-actions";
+import { PrintToolbar } from "@/components/shared/print-toolbar";
 
 interface CuentaDeCobroPageProps {
   params: Promise<{ id: string }>;
@@ -83,7 +83,7 @@ export default async function CuentaDeCobroPage({
   ]);
 
   return (
-    <div className="min-h-svh bg-neutral-100 pb-24 print:bg-white print:pb-0">
+    <div className="min-h-svh bg-neutral-100 pt-16 pb-24 print:bg-white print:pt-0 print:pb-0">
       <CollectionDocument
         order={order}
         equipments={order.equipments}
@@ -91,7 +91,7 @@ export default async function CuentaDeCobroPage({
         company={company}
         partsSummary={partsSummary}
       />
-      <PrintActions orderId={order.id} />
+      <PrintToolbar backHref={`/ordenes/${order.id}`} />
     </div>
   );
 }

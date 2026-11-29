@@ -9,7 +9,7 @@ import {
   ClientReportFormatDocument,
   clientReportFormatFileTitle,
 } from "@/components/work-orders/print/client-report-format-document";
-import { PrintActions } from "@/components/work-orders/print/print-actions";
+import { PrintToolbar } from "@/components/shared/print-toolbar";
 
 interface FormatoClientePageProps {
   params: Promise<{ id: string }>;
@@ -79,9 +79,9 @@ export default async function FormatoClientePage({
   }
 
   return (
-    <div className="min-h-svh bg-neutral-100 pb-24 print:bg-white print:pb-0">
+    <div className="min-h-svh bg-neutral-100 pt-16 pb-24 print:bg-white print:pt-0 print:pb-0">
       <ClientReportFormatDocument order={order} client={client} photos={photos} />
-      <PrintActions orderId={order.id} />
+      <PrintToolbar backHref={`/ordenes/${order.id}`} />
     </div>
   );
 }
