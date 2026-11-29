@@ -118,6 +118,32 @@ adb logcat -s FixTrackDebug Capacitor Capacitor/Console
 Al terminar: `adb uninstall com.innovawebb.fixtrackpro.debug` y apagar la
 depuración USB en el celular.
 
+### Pendiente para la próxima versión de prueba
+
+Quedó abierto en la ronda 2 de 1.1.1 (2026-11-29, Android 16, WebView 157):
+
+- **404 de la página principal SIN service worker.** No se pudo probar.
+  Con service worker, una navegación a una ruta 404 no llega a
+  `onReceivedHttpError` como «PRINCIPAL», así que la rama 4xx/5xx de
+  `FixTrackWebViewClient` no corrió (sí se comprobó que no salta a
+  `errorPath`). Repetir así: quitar el service worker por CDP, **esperar a
+  que `navigator.serviceWorker.controller` sea `null`** y entonces navegar a
+  `https://fixtrackpro.com/no-existe-prueba` (404 real; `/ordenes/<id>`
+  inexistente responde 200 porque Next arma la 404 con la respuesta ya
+  empezada). Esperado en logcat: `HTTP 404 en la página principal — se deja
+  ver la respuesta`, y la página 404 en pantalla.
+- **Después de `pm clear` el celular dejó de entregar a logcat los logs
+  propios de la app** (`FixTrackDebug`, `Capacitor`), aunque el proceso
+  seguía vivo y los eventos del sistema sí aparecían. Antes de confiar en
+  una prueba que venga después de `pm clear`, comprobar que
+  `adb logcat -d --pid=<pid>` trae líneas de la app.
+- **«Permanecer activo» con el cable**: comprobar
+  `adb shell settings get global stay_on_while_plugged_in` (≠ 0) antes de
+  empezar; con la pantalla bloqueada la vista web no responde a CDP.
+- **Para el próximo APK** (no está en 1.1.1): en `www/offline.html`,
+  «Reintentar» debe mostrar «Intentando…» mientras prueba, como la página
+  sin conexión de la web.
+
 ## Generar la llave de firma (una sola vez, la primera vez)
 
 La llave de firma es lo que identifica a la app como "la app de FixTrack
