@@ -72,6 +72,9 @@ Esto ejecuta Gradle y genera el archivo en:
 apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+Se instala como una app aparte, «FixTrack PRUEBA» — ver «Compilación de
+prueba .debug» más abajo.
+
 Para instalarlo en un celular conectado por USB con depuración habilitada:
 
 ```bash
@@ -80,6 +83,66 @@ adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 
 O simplemente copia el `.apk` al celular y ábrelo (hay que permitir
 "instalar apps de orígenes desconocidos" la primera vez).
+
+## Compilación de prueba .debug (diagnóstico, NO se distribuye)
+
+La variante debug ya no es una copia de la app real: se instala como otra
+app, **«FixTrack PRUEBA»** (`com.innovawebb.fixtrackpro.debug`), al lado de
+FixTrack Pro sin tocar su sesión ni su cola. Trae un registrador de la
+vista web que escribe en logcat con la etiqueta `FixTrackDebug`: inicio y
+fin de cada página, errores de la página principal (y si Capacitor salta a
+su `errorPath`), errores HTTP de navegación, y las peticiones que pasan por
+el service worker.
+
+- **Qué NO registra:** cookies, cabeceras, cuerpos ni cadenas de consulta
+  (las URL van solo como origen + ruta).
+- **Dónde vive:** solo en `android/app/src/debug/` (`DebugApp`,
+  `DebugWebViewLogger`, nombre y manifiesto propios). `src/main` no cambia,
+  así que la release no lo trae. Lo comprueba
+  `scripts/verificar-release.sh` (ver «Compilar una versión firmada»).
+
+- **Ojo:** como toda compilación debug, es depurable (Capacitor activa la
+  inspección de la vista web y `adb` puede leer sus datos). Por eso se
+  entra con un usuario de prueba, no con el de un técnico, no se
+  distribuye, y se desinstala al terminar.
+- Mismos permisos que la release 1.1.0 (sin `ACCESS_NETWORK_STATE`), a
+  propósito: tiene que reproducir lo que pasa en la app real.
+
+Leer el registro con el celular conectado:
+
+```bash
+adb logcat -c
+adb logcat -s FixTrackDebug Capacitor Capacitor/Console
+```
+
+Al terminar: `adb uninstall com.innovawebb.fixtrackpro.debug` y apagar la
+depuración USB en el celular.
+
+### Pendiente para la próxima versión de prueba
+
+Quedó abierto en la ronda 2 de 1.1.1 (2026-11-29, Android 16, WebView 157):
+
+- **404 de la página principal SIN service worker.** No se pudo probar.
+  Con service worker, una navegación a una ruta 404 no llega a
+  `onReceivedHttpError` como «PRINCIPAL», así que la rama 4xx/5xx de
+  `FixTrackWebViewClient` no corrió (sí se comprobó que no salta a
+  `errorPath`). Repetir así: quitar el service worker por CDP, **esperar a
+  que `navigator.serviceWorker.controller` sea `null`** y entonces navegar a
+  `https://fixtrackpro.com/no-existe-prueba` (404 real; `/ordenes/<id>`
+  inexistente responde 200 porque Next arma la 404 con la respuesta ya
+  empezada). Esperado en logcat: `HTTP 404 en la página principal — se deja
+  ver la respuesta`, y la página 404 en pantalla.
+- **Después de `pm clear` el celular dejó de entregar a logcat los logs
+  propios de la app** (`FixTrackDebug`, `Capacitor`), aunque el proceso
+  seguía vivo y los eventos del sistema sí aparecían. Antes de confiar en
+  una prueba que venga después de `pm clear`, comprobar que
+  `adb logcat -d --pid=<pid>` trae líneas de la app.
+- **«Permanecer activo» con el cable**: comprobar
+  `adb shell settings get global stay_on_while_plugged_in` (≠ 0) antes de
+  empezar; con la pantalla bloqueada la vista web no responde a CDP.
+- **Para el próximo APK** (no está en 1.1.1): en `www/offline.html`,
+  «Reintentar» debe mostrar «Intentando…» mientras prueba, como la página
+  sin conexión de la web.
 
 ## Generar la llave de firma (una sola vez, la primera vez)
 
@@ -155,6 +218,36 @@ apps/mobile/android/app/build/outputs/apk/release/app-release.apk
 
 Este es el que se distribuye fuera de Google Play (instalación directa,
 enlace de descarga, etc.).
+
+### Paso OBLIGATORIO antes de publicar: verificar-release.sh
+
+```bash
+apps/mobile/scripts/verificar-release.sh
+```
+
+Revisa el APK de release recién compilado contra el que se descarga hoy
+(`apps/web/public/app/fixtrackpro.apk`) y **no se publica si dice «NO
+publicar»**. Falla si trae algo de la variante de prueba .debug, si es
+depurable, si el applicationId no es `com.innovawebb.fixtrackpro`, o si no
+está firmado con la MISMA llave que el publicado (sin la misma llave no se
+instala encima y el técnico pierde sesión y datos guardados). También
+lista qué archivos cambian frente al publicado: revisar que tenga sentido.
+
+### Al actualizar Capacitor: revisar FixTrackWebViewClient
+
+`android/app/src/main/java/com/innovawebb/fixtrackpro/FixTrackWebViewClient.java`
+hereda de `BridgeWebViewClient` y reemplaza su manejo de errores (reintentos
+ante errores de conectividad; 4xx/5xx sin errorPath). Con cada versión nueva
+de `@capacitor/android`:
+
+1. Comparar `BridgeWebViewClient.java` de la versión nueva con la anterior
+   (`onReceivedError`, `onReceivedHttpError`, `onPageStarted`,
+   `onPageFinished`, `onPageCommitVisible`).
+2. Buscar quién llama a `addWebViewListener`: hoy solo SystemBars, y solo usa
+   `onPageCommitVisible`. Si aparece un oyente de errores, el manejador
+   tendría que avisarle (hoy no lo hace, la lista es privada).
+3. Repetir la ronda de pruebas con la variante .debug: arranque en frío sin
+   señal, sin caché, con señal, navegación sin señal, 404.
 
 ## Subir el número de versión
 
