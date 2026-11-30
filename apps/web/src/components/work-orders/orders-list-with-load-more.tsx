@@ -11,7 +11,7 @@ import { EmptyOrdersState } from "./empty-orders-state";
 import { EmptySearchState } from "./empty-search-state";
 import { EmptyOfflineOrdersState } from "./empty-offline-orders-state";
 import { useOnlineStatus } from "@/hooks/use-online-status";
-import { useSyncState } from "@/hooks/use-sync-state";
+import { useSyncedOrders } from "@/hooks/use-synced-orders";
 
 interface OrdersListWithLoadMoreProps {
   initialOrders: WorkOrder[];
@@ -49,7 +49,10 @@ export function OrdersListWithLoadMore({
   const [orders, setOrders] = useState(initialOrders);
   const [isPending, startTransition] = useTransition();
   const isOnline = useOnlineStatus();
-  const { workset } = useSyncState();
+  // Con los cambios pendientes de subir encima (estado, textos): sin esto
+  // la lista mostraba el estado de antes mientras el detalle ya mostraba
+  // el nuevo.
+  const syncedOrders = useSyncedOrders();
   const hasMore = orders.length < total;
 
   function handleLoadMore() {
@@ -60,7 +63,7 @@ export function OrdersListWithLoadMore({
   }
 
   if (!isOnline) {
-    if (!workset || workset.orders.length === 0) {
+    if (!syncedOrders || syncedOrders.length === 0) {
       return <EmptyOfflineOrdersState />;
     }
 
@@ -71,10 +74,10 @@ export function OrdersListWithLoadMore({
     return (
       <div className="flex flex-col gap-4">
         <p className="rounded-lg border border-dashed border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-          Mostrando las {workset.orders.length} órdenes guardadas, sin filtros
+          Mostrando las {syncedOrders.length} órdenes guardadas, sin filtros
           ni búsqueda{hasActiveFilter ? " (los que tenías activos no se están aplicando)" : ""}.
         </p>
-        <WorkOrdersList workOrders={workset.orders} />
+        <WorkOrdersList workOrders={syncedOrders.map(({ order }) => order)} />
       </div>
     );
   }

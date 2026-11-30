@@ -52,28 +52,6 @@ export interface TechnicianRankingEntry {
   closedCount: number;
 }
 
-function isSameMonth(date: Date, reference: Date): boolean {
-  return (
-    date.getFullYear() === reference.getFullYear() &&
-    date.getMonth() === reference.getMonth()
-  );
-}
-
-/**
- * Cuenta órdenes COMPLETED o DELIVERED cuya última actualización cae en el
- * mes en curso. No hay timestamp de "fecha de cierre" en el modelo, así que
- * updatedAt es la mejor aproximación disponible sin tocar el backend.
- */
-export function countCompletedOrDeliveredInMonth(
-  orders: WorkOrder[],
-  now: Date = new Date(),
-): number {
-  return orders.filter(
-    (order) =>
-      (order.status === "COMPLETED" || order.status === "DELIVERED") &&
-      isSameMonth(new Date(order.updatedAt), now),
-  ).length;
-}
 
 /** Los más críticos primero: mayor déficit (stock - minStock, más negativo primero). */
 export function lowStockAlerts(spareParts: SparePart[], limit = 5): SparePart[] {
@@ -125,12 +103,4 @@ export function staleActiveOrders(
     }))
     .filter(({ daysSinceUpdate }) => daysSinceUpdate > thresholdDays)
     .sort((a, b) => b.daysSinceUpdate - a.daysSinceUpdate);
-}
-
-/** Últimas órdenes cerradas (COMPLETED/DELIVERED), la más reciente primero. */
-export function recentlyClosedOrders(orders: WorkOrder[], limit = 5): WorkOrder[] {
-  return orders
-    .filter((order) => order.status === "COMPLETED" || order.status === "DELIVERED")
-    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-    .slice(0, limit);
 }

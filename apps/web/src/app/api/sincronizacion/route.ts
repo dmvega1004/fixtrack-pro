@@ -7,6 +7,7 @@ import { getWorkOrderParts } from "@/lib/api/work-order-parts";
 import { HttpError } from "@/lib/api/http";
 import { SYNC_PAYLOAD_VERSION } from "@/lib/sync/payload-version";
 import type { SyncPayload, SyncWorkOrder } from "@/lib/sync/types";
+import { buildClosedSummary } from "@/lib/dashboard/technician-home";
 
 /**
  * Igual que TERMINAL_STATUSES en ordenes/[id]/page.tsx, invertido: el
@@ -58,11 +59,20 @@ export async function GET() {
   }
 
   try {
-    const ordersByStatus = await Promise.all(
-      NON_TERMINAL_STATUSES.map((status) =>
-        getWorkOrders({ status, take: MAX_SYNC_ORDERS }),
+    // Entregadas, SOLO para técnicos: el resumen de cerradas de su Inicio
+    // sin señal (ver SyncPayload.closedSummary). Mismas órdenes que ya
+    // trae su Inicio con señal (GET /work-orders, limitado por el backend
+    // a las asignadas a él). ADMIN/COORDINATOR no lo usan y, para ellos,
+    // serían TODAS las entregadas de la empresa: no se piden.
+    const isTechnician = session.role === "TECHNICIAN";
+    const [ordersByStatus, delivered] = await Promise.all([
+      Promise.all(
+        NON_TERMINAL_STATUSES.map((status) =>
+          getWorkOrders({ status, take: MAX_SYNC_ORDERS }),
+        ),
       ),
-    );
+      isTechnician ? getWorkOrders({ status: "DELIVERED" }) : Promise.resolve(null),
+    ]);
 
     const baseOrders = ordersByStatus
       .flat()
@@ -83,6 +93,7 @@ export async function GET() {
       syncedAt: new Date().toISOString(),
       payloadVersion: SYNC_PAYLOAD_VERSION,
       orders,
+      ...(delivered ? { closedSummary: buildClosedSummary(delivered) } : {}),
     };
 
     return NextResponse.json(body, {
